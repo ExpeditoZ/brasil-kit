@@ -11,6 +11,10 @@ CPF, CNPJ (inclusive o novo **alfanumérico**), CEP, telefone, **PIX copia-e-col
 |---|---|---|
 | ![Gerador de PIX com QR Code](docs/pix.png) | ![Validação de CNPJ alfanumérico](docs/cnpj.png) | ![Leitura de linha digitável](docs/boleto.png) |
 
+## Por que fiz este projeto
+
+Quase todo sistema brasileiro precisa validar CPF e CNPJ, formatar telefone, gerar PIX ou ler boleto, e cada projeto acaba copiando funções soltas da internet, sem testes. Eu quis reunir isso numa biblioteca pequena, tipada e testada contra os **documentos oficiais** (manual do PIX do Banco Central, exemplo do CNPJ alfanumérico da Receita, especificação dos boletos da Febraban). Escrever o gerador de QR Code do zero foi a parte mais difícil: envolve aritmética em corpo finito, Reed-Solomon e as regras de máscara da norma ISO/IEC 18004.
+
 ## Instalação
 
 ```bash
@@ -76,6 +80,29 @@ extenso(1234.56);  // "mil duzentos e trinta e quatro reais e cinquenta e seis c
 | **Formatação que aceita entrada parcial** | `formatar` funciona enquanto a pessoa digita, então serve direto como máscara de input. |
 | **Namespaces** (`cpf.validar`) | Nomes curtos e previsíveis, autocompletar ajuda a descobrir a API, e cada módulo pode ser importado separadamente. |
 
+## Alternativas que descartei
+
+| Alternativa | Por que não usei |
+|---|---|
+| Biblioteca pronta de QR Code (`qrcode`, `qrcode-generator`) | Traria uma dependência só para isso, e eu queria entender e controlar o algoritmo. O resultado tem só o que o PIX precisa (modo byte), em poucos KB. |
+| Publicar no registro do npm | Exige conta e token de publicação. A instalação direto do GitHub (`npm install github:ExpeditoZ/brasil-kit`) funciona com tipos, e o script `prepare` compila na instalação. |
+| Validar CNPJ só com regex | Regex confere o formato, não os dígitos verificadores. A biblioteca calcula os dois dígitos (módulo 11), inclusive com letras. |
+| Classes (`new CPF("...")`) | Funções puras em namespaces (`cpf.validar`) são mais simples de testar, importar em partes e usar como máscara de input. |
+
+## Problemas que enfrentei e como resolvi
+
+- **O primeiro commit foi sem o código da biblioteca.** A linha `lib` no `.gitignore`, criada para ignorar a pasta compilada, também ignorava `src/lib`, onde fica o código-fonte. Percebi pelo repositório no GitHub e corrigi para `/lib/`, que só vale para a pasta da raiz.
+- **Telefone com zero e operadora na frente.** Números como `0 21 85 99999-9999` (zero, código da operadora, DDD e número) e `0 85 99999-9999` não eram reconhecidos. A normalização passou a remover esses prefixos pelo tamanho do número antes de validar o DDD.
+- **Data de vencimento ambígua no boleto.** O fator de vencimento chegou a 9999 em 21/02/2025 e recomeçou em 1000, então um mesmo fator corresponde a duas datas. A biblioteca escolhe a mais próxima de uma data de referência (por padrão, hoje).
+- **A documentação ficava mais larga que a tela do celular.** Num grid CSS, a coluna `1fr` não encolhe abaixo do conteúdo, e os blocos de código largos esticavam a página para ~880 px. Troquei por `minmax(0, 1fr)`.
+- **Testes de ponta a ponta instáveis no celular.** A rolagem suave (`scroll-behavior: smooth`) fazia o clique acontecer com o elemento ainda em movimento. A rolagem suave passou a valer só para quem não pediu menos movimento (`prefers-reduced-motion`), e os testes rodam com movimento reduzido.
+
+## Limitações conhecidas
+
+- O QR Code usa só o modo byte, suficiente para PIX e textos em geral, mas gera códigos um pouco maiores que os modos numérico e alfanumérico da norma.
+- A consulta de endereço pelo CEP depende do ViaCEP, um serviço externo gratuito. A validação do formato e da faixa do estado funciona sem internet.
+- Valida a estrutura e os dígitos dos documentos, não se eles existem de fato na Receita.
+
 ## Testes
 
 - **65 testes unitários** (Vitest): dígitos verificadores, formatos parciais, geradores, faixas de CEP, DDDs, CRC16, ida e volta do PIX, exemplo oficial do Banco Central, boletos bancários e de arrecadação, fator de vencimento, extenso e QR Code decodificado por leitor independente em várias versões, níveis e máscaras.
@@ -103,6 +130,12 @@ src/lib/     a biblioteca (sem dependências)
 src/site/    site de documentação interativo (React)
 e2e/         testes Playwright
 ```
+
+## Próximos passos
+
+- Modos numérico e alfanumérico no QR Code, escolhidos automaticamente para gerar o menor código.
+- Ler o QR Code do PIX a partir de uma imagem.
+- Validação de inscrição estadual por UF.
 
 ---
 
